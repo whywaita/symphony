@@ -40,6 +40,59 @@ defmodule SymphonyElixir.WorkspaceAndConfigTest do
     end
   end
 
+  test "workspace creation leaves repository checkout to the task agent" do
+    test_root =
+      Path.join(
+        System.tmp_dir!(),
+        "symphony-elixir-task-owned-checkout-#{System.unique_integer([:positive])}"
+      )
+
+    previous_path = System.get_env("PATH")
+
+    on_exit(fn -> restore_env("PATH", previous_path) end)
+
+    try do
+      trace_file = Path.join(test_root, "gh.trace")
+      fake_gh = Path.join(test_root, "gh")
+      workspace_root = Path.join(test_root, "workspaces")
+
+      File.mkdir_p!(test_root)
+
+      File.write!(fake_gh, """
+      #!/bin/sh
+      printf '%s\\n' "$*" >> "#{trace_file}"
+      exit 42
+      """)
+
+      File.chmod!(fake_gh, 0o755)
+      System.put_env("PATH", test_root <> ":" <> (previous_path || ""))
+
+      write_workflow_file!(Workflow.workflow_file_path(),
+        workspace_root: workspace_root
+      )
+
+      issue = %Issue{
+        id: "issue-api",
+        identifier: "MT-API",
+        title: "API work",
+        labels: ["repo:api"]
+      }
+
+      assert {:ok, workspace} = Workspace.create_for_issue(issue)
+      assert File.ls!(workspace) == []
+      refute File.exists?(Path.join(workspace, ".git"))
+      refute File.exists?(trace_file)
+
+      File.write!(Path.join(workspace, "local-progress.txt"), "keep\n")
+
+      assert {:ok, ^workspace} = Workspace.create_for_issue(issue)
+      assert File.read!(Path.join(workspace, "local-progress.txt")) == "keep\n"
+      refute File.exists?(trace_file)
+    after
+      File.rm_rf(test_root)
+    end
+  end
+
   test "workspace path is deterministic per issue identifier" do
     workspace_root =
       Path.join(

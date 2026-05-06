@@ -839,11 +839,25 @@ Algorithm summary:
    `created_now=false`.
 5. If `created_now=true`, run `after_create` hook if configured.
 
-Notes:
+Task-owned repository checkout:
 
-- This section does not assume any specific repository/VCS workflow.
-- Workspace preparation beyond directory creation (for example dependency bootstrap, checkout/sync,
-  code generation) is implementation-defined and is typically handled via hooks.
+- The core workspace manager does not need to know, store, select, or clone repositories.
+- A workflow MAY instruct the coding agent to determine the required repository or repositories from
+  tracker context and check them out inside the per-issue workspace as part of the task.
+- This pattern allows a single tracker project to contain issues for multiple repositories, including
+  issues that require more than one repository in the same task workspace.
+- For GitHub repositories, workflows MAY instruct agents to use `gh repo clone owner/name .` when a
+  single repository is needed and the workspace is empty, or `gh repo clone owner/name <directory>`
+  when multiple repositories are needed.
+- If a reused workspace is not empty and does not already contain the required repository at its
+  root, workflows SHOULD instruct agents to clone the required repository into a clear subdirectory
+  such as `<owner>-<repo>` or `<repo>` instead of treating the unrelated checkout as a blocker.
+- Reused workspaces SHOULD be inspected before cloning, pulling, or changing branches because they
+  can contain previous task progress and prior checkouts.
+- Repository-specific dependency bootstrap, formatter setup, and tests SHOULD run after checkout in
+  the checked-out repository.
+- When checkout or dependency bootstrap requires network access, the workflow/runtime sandbox policy
+  MUST allow that access or provide an equivalent local mirror/cache path.
 
 ### 9.3 OPTIONAL Workspace Population (Implementation-Defined)
 

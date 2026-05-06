@@ -19,6 +19,14 @@ defmodule SymphonyElixir.Config do
   No description provided.
   {% endif %}
 
+  Determine the repository or repositories required for this task from the issue context, then
+  check them out inside the task workspace before editing code. For GitHub repositories, prefer
+  `gh repo clone owner/name .` for a single-repository task in an empty workspace and
+  `gh repo clone owner/name <directory>` when multiple repositories are needed.
+  If the workspace is not empty and does not already contain the required repository at its root,
+  clone the required repository into a clear subdirectory such as `owner-repo` or `repo`, then do all
+  repository-specific work inside that checkout.
+
   When writing user-visible text to Linear, write it in Japanese without reducing the source
   information content. Preserve commands, paths, URLs, identifiers, errors, and other technical
   literals verbatim when changing them would reduce fidelity.

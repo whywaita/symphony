@@ -1,7 +1,7 @@
 ---
 tracker:
   kind: linear
-  project_slug: "symphony-0c79b11b75ea"
+  project_slug: "symphony-466aafd4efe8"
   active_states:
     - Todo
     - In Progress
@@ -18,13 +18,12 @@ polling:
 workspace:
   root: ~/code/symphony-workspaces
 hooks:
-  after_create: |
-    git clone --depth 1 https://github.com/openai/symphony .
-    if command -v mise >/dev/null 2>&1; then
-      cd elixir && mise trust && mise exec -- mix deps.get
-    fi
   before_remove: |
-    cd elixir && mise exec -- mix workspace.before_remove
+    if [ -d elixir ]; then
+      cd elixir && mise exec -- mix workspace.before_remove
+    elif [ -d symphony/elixir ]; then
+      cd symphony/elixir && mise exec -- mix workspace.before_remove
+    fi
 agent:
   max_concurrent_agents: 10
   max_turns: 20
@@ -34,6 +33,10 @@ codex:
   thread_sandbox: workspace-write
   turn_sandbox_policy:
     type: workspaceWrite
+    networkAccess: true
+server:
+  port: 4000
+  host: "0.0.0.0"
 ---
 
 You are working on a Linear ticket `{{ issue.identifier }}`
@@ -67,7 +70,17 @@ Instructions:
 2. Only stop early for a true blocker (missing required auth/permissions/secrets). If blocked, record it in the workpad and move the issue according to workflow.
 3. Final message must report completed actions and blockers only. Do not include "next steps for user".
 
-Work only in the provided repository copy. Do not touch any other path.
+Work only in the provided task workspace. Do not touch any other path.
+
+## Repository checkout
+
+- Determine the repository or repositories required for this task from the Linear issue title, description, labels, linked PRs, and comments.
+- If the task does not identify a repository, use `openai/symphony` as the default repository.
+- Check out repositories inside the task workspace before inspecting or editing code. For GitHub repositories, prefer `gh repo clone owner/name .` when exactly one repository is needed and the workspace is empty; use `gh repo clone owner/name <directory>` for multiple repositories.
+- If the workspace is not empty and does not already contain the required repository at its root, clone the required repository into a clear subdirectory such as `owner-repo` or `repo`, then do all repository-specific work inside that checkout.
+- If `gh` is unavailable or unsuitable for a non-GitHub source, use the appropriate `git clone` command inside the task workspace.
+- Do not assume Symphony pre-cloned any repository. Reused task workspaces may already contain prior checkouts and local progress; inspect before cloning, pulling, or changing branches.
+- Run repository setup commands such as `mise trust`, dependency installation, formatters, and tests after checkout in the checked-out repository.
 
 ## Prerequisite: Linear MCP or `linear_graphql` tool is available
 

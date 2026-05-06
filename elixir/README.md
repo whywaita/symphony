@@ -92,9 +92,6 @@ tracker:
   project_slug: "..."
 workspace:
   root: ~/code/workspaces
-hooks:
-  after_create: |
-    git clone git@github.com:your-org/your-repo.git .
 agent:
   max_concurrent_agents: 10
   max_turns: 20
@@ -105,6 +102,10 @@ codex:
 You are working on a Linear issue {{ issue.identifier }}.
 
 Title: {{ issue.title }} Body: {{ issue.description }}
+
+Determine the required repositories from the issue. Check them out inside the task workspace before
+editing code. For GitHub repositories, use `gh repo clone owner/name .` for a single-repo task or
+`gh repo clone owner/name <directory>` when multiple repos are needed.
 ```
 
 Notes:
@@ -123,10 +124,22 @@ Notes:
   invocation when a turn completes normally but the issue is still in an active state. Default: `20`.
 - If the Markdown body is blank, Symphony uses a default prompt template that includes the issue
   identifier, title, and body.
-- Use `hooks.after_create` to bootstrap a fresh workspace. For a Git-backed repo, you can run
-  `git clone ... .` there, along with any other setup commands you need.
-- If a hook needs `mise exec` inside a freshly cloned workspace, trust the repo config and fetch
-  the project dependencies in `hooks.after_create` before invoking `mise` later from other hooks.
+- Symphony does not keep a configured repository list or automatically clone repos. Each task
+  workspace starts as an issue-scoped directory, and the agent checks out the repository or
+  repositories required by that Linear issue inside the workspace.
+- Put repository-selection and checkout instructions in the prompt. For GitHub repositories, prefer
+  `gh repo clone owner/name .` when exactly one repository is needed and the workspace is empty; use
+  `gh repo clone owner/name <directory>` for multi-repository tasks.
+- If a reused workspace is not empty and does not already contain the required repository at its
+  root, instruct the agent to clone the required repository into a clear subdirectory such as
+  `owner-repo` or `repo` and work from that checkout.
+- Existing issue workspaces are reused and not reset. Agents should inspect existing checkouts before
+  cloning, pulling, or changing branches.
+- Workflows that expect agents to clone GitHub repositories or install remote dependencies must set
+  the Codex turn sandbox policy to allow network access, for example
+  `codex.turn_sandbox_policy.networkAccess: true`.
+- Use hooks for workspace-level setup or cleanup only. Repository-specific setup such as `mise trust`,
+  dependency installation, formatters, and tests should run after the agent checks out the repo.
 - The `linear_graphql` dynamic tool and Linear adapter enforce the Linear write policy for
   user-visible text by rejecting English-only text fields such as comment `body`; write Linear
   comments, descriptions, titles, and handoff notes in Japanese while preserving commands, paths,
