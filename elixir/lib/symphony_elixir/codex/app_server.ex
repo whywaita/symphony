@@ -1055,9 +1055,21 @@ defmodule SymphonyElixir.Codex.AppServer do
   defp tool_call_arguments(_params), do: %{}
 
   defp send_message(port, message) do
-    line = Jason.encode!(message) <> "\n"
+    line = message |> json_safe() |> Jason.encode!() |> Kernel.<>("\n")
     Port.command(port, line)
   end
+
+  defp json_safe(value) when is_binary(value) do
+    if String.valid?(value), do: value, else: String.replace_invalid(value)
+  end
+
+  defp json_safe(value) when is_list(value), do: Enum.map(value, &json_safe/1)
+
+  defp json_safe(value) when is_map(value) do
+    Map.new(value, fn {key, value} -> {json_safe(key), json_safe(value)} end)
+  end
+
+  defp json_safe(value), do: value
 
   defp needs_input?(method, payload)
        when is_binary(method) and is_map(payload) do

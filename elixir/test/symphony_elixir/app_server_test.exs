@@ -183,6 +183,96 @@ defmodule SymphonyElixir.AppServerTest do
     end
   end
 
+  test "app server replaces invalid UTF-8 in outbound JSON messages" do
+    test_root =
+      Path.join(
+        System.tmp_dir!(),
+        "symphony-elixir-app-server-invalid-utf8-#{System.unique_integer([:positive])}"
+      )
+
+    previous_trace = System.get_env("SYMP_TEST_CODEX_TRACE")
+
+    on_exit(fn ->
+      restore_env("SYMP_TEST_CODEX_TRACE", previous_trace)
+    end)
+
+    try do
+      workspace_root = Path.join(test_root, "workspaces")
+      workspace = Path.join(workspace_root, "MT-1002")
+      codex_binary = Path.join(test_root, "fake-codex")
+      trace_file = Path.join(test_root, "codex-invalid-utf8.trace")
+
+      System.put_env("SYMP_TEST_CODEX_TRACE", trace_file)
+      File.mkdir_p!(workspace)
+
+      File.write!(codex_binary, """
+      #!/bin/sh
+      trace_file="${SYMP_TEST_CODEX_TRACE:-/tmp/codex-invalid-utf8.trace}"
+      count=0
+
+      while IFS= read -r line; do
+        count=$((count + 1))
+        printf 'JSON:%s\\n' "$line" >> "$trace_file"
+
+        case "$count" in
+          1)
+            printf '%s\\n' '{"id":1,"result":{}}'
+            ;;
+          2)
+            printf '%s\\n' '{"id":2,"result":{"thread":{"id":"thread-1002"}}}'
+            ;;
+          3)
+            printf '%s\\n' '{"id":3,"result":{"turn":{"id":"turn-1002"}}}'
+            ;;
+          4)
+            printf '%s\\n' '{"method":"turn/completed"}'
+            exit 0
+            ;;
+          *)
+            exit 0
+            ;;
+        esac
+      done
+      """)
+
+      File.chmod!(codex_binary, 0o755)
+
+      write_workflow_file!(Workflow.workflow_file_path(),
+        workspace_root: workspace_root,
+        codex_command: "#{codex_binary} app-server"
+      )
+
+      issue = %Issue{
+        id: "issue-invalid-utf8",
+        identifier: "MT-1002",
+        title: <<"Invalid title ", 0xE5>>,
+        description: "Ensure outbound protocol payloads remain valid JSON",
+        state: "In Progress",
+        url: "https://example.org/issues/MT-1002",
+        labels: ["backend"]
+      }
+
+      assert {:ok, _result} = AppServer.run(workspace, <<"Fix invalid prompt ", 0xE5>>, issue)
+
+      replacement = <<0xEF, 0xBF, 0xBD>>
+
+      turn_start =
+        trace_file
+        |> File.read!()
+        |> String.split("\n", trim: true)
+        |> Enum.map(fn line -> line |> String.trim_leading("JSON:") |> Jason.decode!() end)
+        |> Enum.find(&(&1["method"] == "turn/start"))
+
+      assert get_in(turn_start, ["params", "input", Access.at(0), "text"]) ==
+               "Fix invalid prompt " <> replacement
+
+      assert get_in(turn_start, ["params", "title"]) ==
+               "MT-1002: Invalid title " <> replacement
+    after
+      File.rm_rf(test_root)
+    end
+  end
+
   test "app server marks request-for-input events as a hard failure" do
     test_root =
       Path.join(
