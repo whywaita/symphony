@@ -393,7 +393,7 @@ defmodule SymphonyElixir.LiveE2ETest do
   end
 
   defp expected_comment(issue_identifier, project_slug) do
-    "Symphony live e2e comment\nidentifier=#{issue_identifier}\nproject_slug=#{project_slug}"
+    "Symphony live e2e コメント\nidentifier=#{issue_identifier}\nproject_slug=#{project_slug}"
   end
 
   defp receive_runtime_info!(issue_id) do

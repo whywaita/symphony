@@ -83,6 +83,7 @@ The agent should be able to talk to Linear, either via a configured Linear MCP s
 - Treat a single persistent Linear comment as the source of truth for progress.
 - Use that single workpad comment for all progress and handoff notes; do not post separate "done"/summary comments.
 - Treat any ticket-authored `Validation`, `Test Plan`, or `Testing` section as non-negotiable acceptance input: mirror it in the workpad and execute it before considering the work complete.
+- Linear に書き込む user-visible text は必ず日本語で書く。元情報の情報量を落とさず、コマンド・パス・URL・識別子・エラー文・引用コメントなどの技術的リテラルは忠実性を落とす場合は原文のまま保持する。
 - When meaningful out-of-scope improvements are discovered during execution,
   file a separate Linear issue instead of expanding scope. The follow-up issue
   must include a clear title, description, and acceptance criteria, be placed in

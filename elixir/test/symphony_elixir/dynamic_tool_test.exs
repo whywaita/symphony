@@ -20,6 +20,7 @@ defmodule SymphonyElixir.Codex.DynamicToolTest do
            ] = DynamicTool.tool_specs()
 
     assert description =~ "Linear"
+    assert description =~ "Japanese"
   end
 
   test "unsupported tools return a failure payload with the supported tool list" do
@@ -150,6 +151,77 @@ defmodule SymphonyElixir.Codex.DynamicToolTest do
              "data" => nil,
              "errors" => [%{"message" => "Unknown field `nope`"}]
            }
+  end
+
+  test "linear_graphql rejects mutations that write English-only Linear text" do
+    response =
+      DynamicTool.execute(
+        "linear_graphql",
+        %{
+          "query" => "mutation AddComment($issueId: String!, $body: String!) { commentCreate(input: {issueId: $issueId, body: $body}) { success } }",
+          "variables" => %{"issueId" => "issue-1", "body" => "Status update: tests passed"}
+        },
+        linear_client: fn _query, _variables, _opts ->
+          flunk("linear client should not be called when Linear write policy rejects text")
+        end
+      )
+
+    assert response["success"] == false
+
+    assert Jason.decode!(response["output"]) == %{
+             "error" => %{
+               "message" => "Linear writes must be in Japanese and preserve the full source information content. Technical literals may stay in their canonical form.",
+               "violations" => [%{"path" => "$variables.body", "reason" => "missing_japanese_text"}]
+             }
+           }
+  end
+
+  test "linear_graphql allows mutations that write Japanese Linear text with technical literals" do
+    test_pid = self()
+
+    response =
+      DynamicTool.execute(
+        "linear_graphql",
+        %{
+          "query" => "mutation AddComment($issueId: String!, $body: String!) { commentCreate(input: {issueId: $issueId, body: $body}) { success } }",
+          "variables" => %{
+            "issueId" => "issue-1",
+            "body" => "検証結果: `mise exec -- make test` は成功しました。commit=abc123"
+          }
+        },
+        linear_client: fn query, variables, opts ->
+          send(test_pid, {:linear_client_called, query, variables, opts})
+          {:ok, %{"data" => %{"commentCreate" => %{"success" => true}}}}
+        end
+      )
+
+    assert_received {:linear_client_called, query, variables, []}
+    assert query =~ "commentCreate"
+    assert variables["body"] =~ "検証結果"
+    assert response["success"] == true
+  end
+
+  test "linear_graphql rejects inline English-only Linear text in mutations" do
+    response =
+      DynamicTool.execute(
+        "linear_graphql",
+        %{
+          "query" => ~S"""
+          mutation AddComment { commentCreate(input: {issueId: "issue-1", body: "Status update: tests passed"}) { success } }
+          """
+        },
+        linear_client: fn _query, _variables, _opts ->
+          flunk("linear client should not be called when inline Linear text violates policy")
+        end
+      )
+
+    assert response["success"] == false
+
+    assert %{
+             "error" => %{
+               "violations" => [%{"path" => "$query.body", "reason" => "missing_japanese_text"}]
+             }
+           } = Jason.decode!(response["output"])
   end
 
   test "linear_graphql marks atom-key GraphQL error responses as failures" do

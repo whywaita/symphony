@@ -38,6 +38,8 @@ Important boundary:
 - Symphony is a scheduler/runner and tracker reader.
 - Ticket writes (state transitions, comments, PR links) are typically performed by the coding agent
   using tools available in the workflow/runtime environment.
+- Any user-visible text written to Linear MUST be written in Japanese without reducing the
+  information content of the source material.
 - A successful run can end at a workflow-defined handoff state (for example `Human Review`), not
   necessarily `Done`.
 
@@ -1078,6 +1080,8 @@ Optional client-side tool extension:
 - `operationName` selection is intentionally out of scope for this extension.
 - Reuse the configured Linear endpoint and auth from the active Symphony workflow/runtime config; do
   not require the coding agent to read raw tokens from disk.
+- Any mutation that writes user-visible Linear text MUST follow the Linear write language and
+  fidelity rules in Section 11.5.
 - Tool result semantics:
   - transport success + no top-level GraphQL `errors` -> `success=true`
   - top-level GraphQL `errors` present -> `success=false`, but preserve the GraphQL response body
@@ -1208,6 +1212,21 @@ Symphony does not require first-class tracker write APIs in the orchestrator.
   `Human Review`) rather than tracker terminal state `Done`.
 - If the `linear_graphql` client-side tool extension is implemented, it is still part of the agent
   toolchain rather than orchestrator business logic.
+
+Linear write language and fidelity rules:
+
+- Any user-visible text written to Linear MUST be written in Japanese. This includes comments,
+  workpad updates, blocker briefs, handoff notes, validation notes, issue descriptions, issue
+  titles, PR-link descriptions, and any other human-readable text field.
+- Linear writes MUST preserve the full information content of the source material. Translation,
+  restructuring, and formatting are allowed only when no substantive detail is omitted or weakened.
+- Linear writes MUST preserve technical literals verbatim when changing them would reduce fidelity:
+  commands, file paths, URLs, branch names, commit SHAs, issue identifiers, PR numbers, labels,
+  code symbols, stack traces, log excerpts, error messages, and quoted reviewer feedback.
+- Linear writes MUST NOT omit acceptance criteria, validation evidence, blocker details, decisions,
+  risks, caveats, remaining work, or references that were present in the source material.
+- State names, labels, project names, code snippets, and API enum values MAY remain in their
+  canonical non-Japanese form when Linear or an external system requires the exact value.
 
 ## 12. Prompt Construction and Context Assembly
 

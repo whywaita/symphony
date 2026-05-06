@@ -127,6 +127,10 @@ Notes:
   `git clone ... .` there, along with any other setup commands you need.
 - If a hook needs `mise exec` inside a freshly cloned workspace, trust the repo config and fetch
   the project dependencies in `hooks.after_create` before invoking `mise` later from other hooks.
+- The `linear_graphql` dynamic tool and Linear adapter enforce the Linear write policy for
+  user-visible text by rejecting English-only text fields such as comment `body`; write Linear
+  comments, descriptions, titles, and handoff notes in Japanese while preserving commands, paths,
+  URLs, identifiers, and other technical literals verbatim when needed for fidelity.
 - `tracker.api_key` reads from `LINEAR_API_KEY` when unset or when value is `$LINEAR_API_KEY`.
 - For path values, `~` is expanded to the home directory.
 - For env-backed path values, use `$VAR`. `workspace.root` resolves `$VAR` before path handling,

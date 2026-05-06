@@ -18,6 +18,10 @@ defmodule SymphonyElixir.Config do
   {% else %}
   No description provided.
   {% endif %}
+
+  When writing user-visible text to Linear, write it in Japanese without reducing the source
+  information content. Preserve commands, paths, URLs, identifiers, errors, and other technical
+  literals verbatim when changing them would reduce fidelity.
   """
 
   @type codex_runtime_settings :: %{

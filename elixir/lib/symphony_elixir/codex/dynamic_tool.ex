@@ -3,11 +3,15 @@ defmodule SymphonyElixir.Codex.DynamicTool do
   Executes client-side tool calls requested by Codex app-server turns.
   """
 
-  alias SymphonyElixir.Linear.Client
+  alias SymphonyElixir.Linear.{Client, WritePolicy}
 
   @linear_graphql_tool "linear_graphql"
   @linear_graphql_description """
   Execute a raw GraphQL query or mutation against Linear using Symphony's configured auth.
+
+  Any mutation that writes user-visible Linear text must write that text in Japanese, preserve the
+  full source information content, and keep technical literals verbatim when changing them would
+  reduce fidelity.
   """
   @linear_graphql_input_schema %{
     "type" => "object",
@@ -57,6 +61,7 @@ defmodule SymphonyElixir.Codex.DynamicTool do
     linear_client = Keyword.get(opts, :linear_client, &Client.graphql/3)
 
     with {:ok, query, variables} <- normalize_linear_graphql_arguments(arguments),
+         :ok <- WritePolicy.validate_graphql_mutation(query, variables),
          {:ok, response} <- linear_client.(query, variables, []) do
       graphql_response(response)
     else
@@ -164,6 +169,15 @@ defmodule SymphonyElixir.Codex.DynamicTool do
     %{
       "error" => %{
         "message" => "`linear_graphql.variables` must be a JSON object when provided."
+      }
+    }
+  end
+
+  defp tool_error_payload({:linear_write_policy, violations}) do
+    %{
+      "error" => %{
+        "message" => "Linear writes must be in Japanese and preserve the full source information content. Technical literals may stay in their canonical form.",
+        "violations" => violations
       }
     }
   end

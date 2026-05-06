@@ -222,9 +222,16 @@ defmodule SymphonyElixir.ExtensionsTest do
       {:ok, %{"data" => %{"commentCreate" => %{"success" => true}}}}
     )
 
-    assert :ok = Adapter.create_comment("issue-1", "hello")
-    assert_receive {:graphql_called, create_comment_query, %{body: "hello", issueId: "issue-1"}}
+    assert :ok = Adapter.create_comment("issue-1", "検証結果: hello を確認しました")
+
+    assert_receive {:graphql_called, create_comment_query, %{body: "検証結果: hello を確認しました", issueId: "issue-1"}}
+
     assert create_comment_query =~ "commentCreate"
+
+    assert {:error, {:linear_write_policy, [%{path: "$variables.body", reason: :missing_japanese_text}]}} =
+             Adapter.create_comment("issue-1", "English-only comment")
+
+    refute_receive {:graphql_called, _query, %{body: "English-only comment"}}
 
     Process.put(
       {FakeLinearClient, :graphql_result},
@@ -232,17 +239,17 @@ defmodule SymphonyElixir.ExtensionsTest do
     )
 
     assert {:error, :comment_create_failed} =
-             Adapter.create_comment("issue-1", "broken")
+             Adapter.create_comment("issue-1", "失敗ケース: broken")
 
     Process.put({FakeLinearClient, :graphql_result}, {:error, :boom})
 
-    assert {:error, :boom} = Adapter.create_comment("issue-1", "boom")
+    assert {:error, :boom} = Adapter.create_comment("issue-1", "失敗ケース: boom")
 
     Process.put({FakeLinearClient, :graphql_result}, {:ok, %{"data" => %{}}})
-    assert {:error, :comment_create_failed} = Adapter.create_comment("issue-1", "weird")
+    assert {:error, :comment_create_failed} = Adapter.create_comment("issue-1", "失敗ケース: weird")
 
     Process.put({FakeLinearClient, :graphql_result}, :unexpected)
-    assert {:error, :comment_create_failed} = Adapter.create_comment("issue-1", "odd")
+    assert {:error, :comment_create_failed} = Adapter.create_comment("issue-1", "失敗ケース: odd")
 
     Process.put(
       {FakeLinearClient, :graphql_results},
