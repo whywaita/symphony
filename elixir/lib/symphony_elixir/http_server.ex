@@ -24,7 +24,8 @@ defmodule SymphonyElixir.HttpServer do
         orchestrator = Keyword.get(opts, :orchestrator, Orchestrator)
         snapshot_timeout_ms = Keyword.get(opts, :snapshot_timeout_ms, 15_000)
 
-        with {:ok, ip} <- parse_host(host) do
+        with {:ok, ip} <- parse_host(host),
+             :ok <- ensure_port_available(ip, port) do
           endpoint_opts = [
             server: true,
             http: [ip: ip, port: port],
@@ -40,7 +41,10 @@ defmodule SymphonyElixir.HttpServer do
             |> Keyword.merge(endpoint_opts)
 
           Application.put_env(:symphony_elixir, Endpoint, endpoint_config)
-          Endpoint.start_link()
+          start_endpoint()
+        else
+          :eaddrinuse -> :ignore
+          other -> other
         end
 
       _ ->
@@ -81,6 +85,46 @@ defmodule SymphonyElixir.HttpServer do
   defp normalize_host(host) when host in ["", nil], do: "127.0.0.1"
   defp normalize_host(host) when is_binary(host), do: host
   defp normalize_host(host), do: to_string(host)
+
+  defp ensure_port_available(_ip, 0), do: :ok
+
+  defp ensure_port_available(ip, port) do
+    case :gen_tcp.listen(port, [:binary, active: false, ip: ip]) do
+      {:ok, socket} ->
+        :gen_tcp.close(socket)
+        :ok
+
+      {:error, :eaddrinuse} ->
+        :eaddrinuse
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  defp start_endpoint do
+    case Endpoint.start_link() do
+      {:error, reason} ->
+        if port_in_use_error?(reason), do: :ignore, else: {:error, reason}
+
+      result ->
+        result
+    end
+  catch
+    :exit, reason ->
+      if port_in_use_error?(reason), do: :ignore, else: {:error, reason}
+  end
+
+  defp port_in_use_error?(:eaddrinuse), do: true
+
+  defp port_in_use_error?(value) when is_tuple(value) do
+    value
+    |> Tuple.to_list()
+    |> port_in_use_error?()
+  end
+
+  defp port_in_use_error?(values) when is_list(values), do: Enum.any?(values, &port_in_use_error?/1)
+  defp port_in_use_error?(_value), do: false
 
   defp secret_key_base do
     Base.encode64(:crypto.strong_rand_bytes(@secret_key_bytes), padding: false)

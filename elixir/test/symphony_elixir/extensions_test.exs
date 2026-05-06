@@ -615,6 +615,15 @@ defmodule SymphonyElixir.ExtensionsTest do
     assert :ignore = HttpServer.start_link(port: nil)
     assert HttpServer.bound_port() == nil
 
+    {:ok, busy_socket} = :gen_tcp.listen(0, [:binary, active: false])
+    {:ok, busy_port} = :inet.port(busy_socket)
+
+    try do
+      assert :ignore = HttpServer.start_link(host: "127.0.0.1", port: busy_port)
+    after
+      :gen_tcp.close(busy_socket)
+    end
+
     snapshot = static_snapshot()
     orchestrator_name = Module.concat(__MODULE__, :BoundPortOrchestrator)
 
