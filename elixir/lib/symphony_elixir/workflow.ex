@@ -83,7 +83,7 @@ defmodule SymphonyElixir.Workflow do
   end
 
   defp split_front_matter(content) do
-    lines = String.split(content, ~r/\R/, trim: false)
+    lines = split_lines(content)
 
     case lines do
       ["---" | tail] ->
@@ -97,6 +97,13 @@ defmodule SymphonyElixir.Workflow do
       _ ->
         {[], lines}
     end
+  end
+
+  defp split_lines(content) when is_binary(content) do
+    content
+    |> String.replace("\r\n", "\n")
+    |> String.replace("\r", "\n")
+    |> String.split("\n", trim: false)
   end
 
   defp front_matter_yaml_to_map(lines) do

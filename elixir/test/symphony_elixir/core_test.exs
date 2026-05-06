@@ -181,6 +181,18 @@ defmodule SymphonyElixir.CoreTest do
              Workflow.load(workflow_path)
   end
 
+  test "workflow load preserves UTF-8 characters that include NEL bytes" do
+    workflow_path = Path.join(Path.dirname(Workflow.workflow_file_path()), "UTF8_WORKFLOW.md")
+
+    prompt =
+      "Linear に書き込む user-visible text は必ず日本語で書く。元情報の情報量を落とさず。"
+
+    File.write!(workflow_path, "---\ntracker:\n  kind: memory\n---\n#{prompt}\n")
+
+    assert {:ok, %{prompt: ^prompt, prompt_template: ^prompt}} = Workflow.load(workflow_path)
+    assert String.valid?(prompt)
+  end
+
   test "workflow load accepts unterminated front matter with an empty prompt" do
     workflow_path = Path.join(Path.dirname(Workflow.workflow_file_path()), "UNTERMINATED_WORKFLOW.md")
     File.write!(workflow_path, "---\ntracker:\n  kind: linear\n")
