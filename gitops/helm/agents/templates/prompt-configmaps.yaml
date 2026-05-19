@@ -1,0 +1,11 @@
+{{- range $prompt := .Values.promptTemplates }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $prompt.name }}
+  namespace: {{ $.Values.namespace }}
+data:
+  {{ $prompt.key }}: |-
+{{- $prompt.content | nindent 4 }}
+{{- end }}

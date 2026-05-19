@@ -1,0 +1,14 @@
+{{- if .Values.questMcp.remoteMcpServer.enabled }}
+apiVersion: kagent.dev/v1alpha2
+kind: RemoteMCPServer
+metadata:
+  name: {{ .Values.questMcp.remoteMcpServer.name }}
+  namespace: {{ .Values.namespace }}
+spec:
+  description: {{ .Values.questMcp.remoteMcpServer.description | quote }}
+  protocol: {{ .Values.questMcp.remoteMcpServer.protocol }}
+  url: {{ .Values.questMcp.remoteMcpServer.url | quote }}
+  {{- with .Values.questMcp.remoteMcpServer.timeout }}
+  timeout: {{ . | quote }}
+  {{- end }}
+{{- end }}

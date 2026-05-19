@@ -1,0 +1,10 @@
+apiVersion: kagent.dev/v1alpha2
+kind: ModelConfig
+metadata:
+  name: {{ .Values.modelConfig.name }}
+  namespace: {{ .Values.namespace }}
+spec:
+  provider: {{ .Values.modelConfig.provider }}
+  model: {{ .Values.modelConfig.model }}
+  apiKeySecret: {{ .Values.modelConfig.apiKeySecret }}
+  apiKeySecretKey: {{ .Values.modelConfig.apiKeySecretKey }}

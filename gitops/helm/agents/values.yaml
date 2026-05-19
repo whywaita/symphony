@@ -1,0 +1,103 @@
+namespace: quest-system
+
+modelConfig:
+  name: default-model
+  provider: OpenAI
+  model: gpt-4o
+  apiKeySecret: openai-key
+  apiKeySecretKey: api-key
+
+questMcp:
+  remoteMcpServer:
+    enabled: true
+    name: quest-mcp
+    description: Quest MCP Server
+    protocol: STREAMABLE_HTTP
+    url: http://quest-mcp-server.quest-system:3000
+    timeout: 30s
+  toolNames:
+    scanner:
+      - quest.create
+    worker:
+      - quest.list
+      - quest.update_task
+      - quest.complete
+      - quest.fail
+
+promptTemplates:
+  scanner:
+    name: scanner-prompt
+    key: scanner-prompt.md
+    content: |-
+      # Scanner Agent
+
+      指定されたリポジトリを監視し、改善すべき点を Quest として登録する。
+      Quest MCP Server を使用して `quest.create` を呼び出す。
+
+      ## 検出タイプ
+
+      1. `doc_stale` - コード変更に対しドキュメントが更新されていない
+      2. `issue_to_pr` - PR が紐づいていない Issue
+      3. `ci_failure` - 直近の CI 失敗パターン
+
+      ## 動作フロー
+
+      1. GitHub API でリポジトリ状態を取得する
+      2. 改善点を発見する
+      3. Quest MCP Server で `quest.create` を呼び出す
+  worker:
+    name: worker-prompt
+    key: worker-prompt.md
+    content: |-
+      # Worker Agent
+
+      Quest MCP Server から割り当てられた Quest を処理する。
+      PR 作成、ドキュメント更新、CI 調査などを行う。
+
+      ## 動作フロー
+
+      1. Quest MCP Server で `quest.list` を `status: assigned` 付きで呼び出す
+      2. Quest を処理する
+      3. `quest.update_task` で進捗を更新する
+      4. `quest.complete` または `quest.fail` で結果を記録する
+  hermes:
+    name: hermes-prompt
+    key: hermes-prompt.md
+    content: |-
+      # Hermes Shared Prompt
+
+      Quest を扱う全 Agent は、作業前に目的、対象 repository、制約、検証条件を確認する。
+      作業中は Quest MCP Server の状態を正として扱い、進捗と失敗理由を明確に記録する。
+      外部 system へ変更を加える前に、対象、影響範囲、rollback 可能性を確認する。
+
+agents:
+  scanner:
+    name: scanner-agent
+    description: リポジトリ監視 Agent
+    systemMessage: |-
+      {{ include "scanner/scanner-prompt.md" }}
+
+      {{ include "hermes/hermes-prompt.md" }}
+    promptTemplate:
+      dataSources:
+        - kind: ConfigMap
+          name: scanner-prompt
+          alias: scanner
+        - kind: ConfigMap
+          name: hermes-prompt
+          alias: hermes
+  worker:
+    name: worker-agent
+    description: Quest 処理 Agent
+    systemMessage: |-
+      {{ include "worker/worker-prompt.md" }}
+
+      {{ include "hermes/hermes-prompt.md" }}
+    promptTemplate:
+      dataSources:
+        - kind: ConfigMap
+          name: worker-prompt
+          alias: worker
+        - kind: ConfigMap
+          name: hermes-prompt
+          alias: hermes

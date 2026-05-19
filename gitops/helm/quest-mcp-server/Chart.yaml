@@ -1,0 +1,6 @@
+apiVersion: v2
+name: quest-mcp-server
+description: Quest MCP Server deployment for the kagent GitOps proof of concept.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

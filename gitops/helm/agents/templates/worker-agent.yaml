@@ -1,0 +1,23 @@
+apiVersion: kagent.dev/v1alpha2
+kind: Agent
+metadata:
+  name: {{ .Values.agents.worker.name }}
+  namespace: {{ .Values.namespace }}
+spec:
+  type: Declarative
+  description: {{ .Values.agents.worker.description | quote }}
+  declarative:
+    systemMessage: |-
+{{- .Values.agents.worker.systemMessage | nindent 6 }}
+    modelConfig: {{ .Values.modelConfig.name }}
+    tools:
+      - type: McpServer
+        mcpServer:
+          name: {{ .Values.questMcp.remoteMcpServer.name }}
+          kind: RemoteMCPServer
+          apiGroup: kagent.dev
+          toolNames:
+{{- toYaml .Values.questMcp.toolNames.worker | nindent 12 }}
+    promptTemplate:
+      dataSources:
+{{- toYaml .Values.agents.worker.promptTemplate.dataSources | nindent 8 }}

@@ -1,0 +1,27 @@
+namespace: quest-system
+
+replicaCount: 1
+
+image:
+  repository: quest-mcp-server
+  tag: latest
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 3000
+  targetPort: http
+
+containerPort: 3000
+
+env: []
+
+resources: {}
+
+podAnnotations: {}
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}

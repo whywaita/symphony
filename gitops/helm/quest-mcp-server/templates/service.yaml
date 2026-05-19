@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: quest-mcp-server
+  namespace: {{ .Values.namespace }}
+  labels:
+    app.kubernetes.io/name: quest-mcp-server
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | quote }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.targetPort }}
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: quest-mcp-server
+    app.kubernetes.io/instance: {{ .Release.Name }}

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: agents
+description: kagent Agent CRDs for the Quest GitOps proof of concept.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
